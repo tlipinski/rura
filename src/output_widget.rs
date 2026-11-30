@@ -10,7 +10,6 @@ use ratatui::prelude::Color::Red;
 use ratatui::prelude::{Style, Widget};
 use ratatui::widgets::{Block, Paragraph};
 use similar::TextDiff;
-use similar::udiff::UnifiedDiff;
 use similar::{Algorithm, ChangeTag};
 use std::cell::Cell;
 use std::time::Duration;
