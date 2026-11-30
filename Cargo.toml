@@ -5,7 +5,6 @@ license = "MIT"
 edition = "2024"
 description = "Interactive TUI for building shell pipelines with per-stage inspection and diffs"
 repository = "https://github.com/tlipinski/rura"
-homepage = "https://github.com/tlipinski/rura"
 authors = ["Tomasz Lipiński"]
 categories = ["command-line-utilities"]
 keywords = ["tui", "shell", "pipeline", "cli", "diff"]
@@ -29,20 +28,20 @@ assets = [
 ]
 
 [dependencies]
-clap = { version = "4.6.7", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 dirs = "7.0.0"
-env_logger = "0.11.11"
+env_logger = "0.11.12"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
 serde = { version = "1.0.229", features = ["derive"] }
-toml = "1.2.1"
+toml = "1.2.3"
 tui-input = "0.15.5"
 modalkit = "0.0.32"
 log = "0.4.35"
 crossterm = { version = "0.29.0" }
 unicode-width = "0.2.3"
 itertools = "0.15.0"
-regex = "1.13.1"
-anyhow = "1.0.104"
+regex = "1.13.2"
+anyhow = "1.0.105"
 cfg-if = "1.0.5"
 similar = { version = "3.2.1", features = ["inline"] }
 arboard = "3.7.0"
@@ -54,7 +53,7 @@ libc = "0.2.183"
 crossterm = { version = "0.29.0", features = ["use-dev-tty"] }
 
 [dev-dependencies]
-insta = "1.48.0"
+insta = "1.49.0"
 
 [profile.release]
 codegen-units = 1
