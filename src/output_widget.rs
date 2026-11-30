@@ -10,6 +10,7 @@ use ratatui::prelude::Color::Red;
 use ratatui::prelude::{Style, Widget};
 use ratatui::widgets::{Block, Paragraph};
 use similar::TextDiff;
+use similar::udiff::UnifiedDiff;
 use similar::{Algorithm, ChangeTag};
 use std::cell::Cell;
 use std::time::Duration;
@@ -24,6 +25,7 @@ pub struct OutputWidget {
     pub content_mode: ContentMode,
     diff_base: Option<usize>,
     diff_ready: bool,
+    diff_context_lines: usize,
 }
 
 impl ContentLine for String {
@@ -51,7 +53,11 @@ impl ContentLine for (ChangeTag, String) {
 }
 
 impl OutputWidget {
-    pub fn new(theme_config: &ThemeConfig, error_pane_placement: ErrorPanePlacement) -> Self {
+    pub fn new(
+        theme_config: &ThemeConfig,
+        error_pane_placement: ErrorPanePlacement,
+        diff_context_lines: usize,
+    ) -> Self {
         Self {
             content: ContentWidget {
                 offset: Position::default(),
@@ -82,6 +88,7 @@ impl OutputWidget {
             content_mode: ContentMode::Normal,
             diff_base: None,
             diff_ready: false,
+            diff_context_lines,
         }
     }
 
@@ -131,8 +138,9 @@ impl OutputWidget {
         let new_lines = new.lines().collect_vec();
 
         let lines: Vec<(ChangeTag, String)> = text_diff
-            .ops()
+            .grouped_ops(self.diff_context_lines)
             .into_iter()
+            .flatten()
             .flat_map(|op| {
                 op.iter_slices(&old_lines, &new_lines)
                     .flat_map(|(tag, slice)| slice.iter().map(move |&s| (tag, s.to_string())))
@@ -396,7 +404,7 @@ mod tests {
         fn default() -> Self {
             let theme_config = ThemeConfig::default();
 
-            OutputWidget::new(&theme_config, ErrorPanePlacement::Top)
+            OutputWidget::new(&theme_config, ErrorPanePlacement::Top, 0)
         }
     }
 
@@ -459,11 +467,27 @@ mod tests {
         let info = widget.highlight_info();
         assert_eq!(info.1, 1); // 1 match found
 
-        // Test output_len
-        assert_eq!(widget.output_len(), 4);
+        // Test output_len: 0 context lines -> only the deleted and inserted line
+        assert_eq!(widget.output_len(), 2);
 
         // Test clear_highlight
         widget.clear_highlight();
         assert_eq!(widget.highlight_info().1, 0);
+    }
+
+    #[test]
+    fn diff_context_lines() {
+        let mut widget = OutputWidget::new(&ThemeConfig::default(), ErrorPanePlacement::Top, 1);
+        let stdin = Arc::from("a\nb\nc\nd\ne".as_bytes());
+        let output = "a\nb\nc modified\nd\ne";
+        widget.handle_pipeline_run(
+            PipelineRun::from_bytes_with_stdin(Arc::from(output.as_bytes()), stdin),
+            false,
+        );
+
+        widget.toggle_diff();
+
+        // b, -c, +c modified, d
+        assert_eq!(widget.output_len(), 4);
     }
 }

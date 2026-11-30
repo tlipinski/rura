@@ -191,6 +191,7 @@ impl App {
                     CommandLinePlacement::Top => ErrorPanePlacement::Top,
                     CommandLinePlacement::Bottom => ErrorPanePlacement::Bottom,
                 },
+                0,
             ),
             search_widget: SearchWidget {
                 input: Input::default(),
@@ -1339,7 +1340,7 @@ mod tests {
                     diff_base_index: None,
                     copied: None,
                 },
-                output_widget: OutputWidget::new(&theme_config, ErrorPanePlacement::Bottom),
+                output_widget: OutputWidget::new(&theme_config, ErrorPanePlacement::Bottom, 0),
                 save_output_widget: SaveToFileWidget::new(
                     FileSavers::new(),
                     " Save output to file ".to_string(),
