@@ -8,6 +8,7 @@ use crate::completable_input::CompletableInput;
 use crate::config::{Config, history_path, search_history_path};
 use crate::debouncer::debouncer_task;
 use crate::details_widget::DetailsWidget;
+use crate::diff_context_widget::DiffContextWidget;
 use crate::file_saver::FileSavers;
 use crate::help_widget::HelpWidget;
 use crate::history::History;
@@ -56,6 +57,7 @@ pub struct App {
     output_widget: OutputWidget,
     search_widget: SearchWidget,
     help_widget: HelpWidget,
+    diff_context_widget: DiffContextWidget,
     presets_widget: PresetsWidget,
     details_widget: DetailsWidget,
     save_command_widget: SaveToFileWidget,
@@ -191,7 +193,7 @@ impl App {
                     CommandLinePlacement::Top => ErrorPanePlacement::Top,
                     CommandLinePlacement::Bottom => ErrorPanePlacement::Bottom,
                 },
-                0,
+                None,
             ),
             search_widget: SearchWidget {
                 input: Input::default(),
@@ -226,6 +228,7 @@ impl App {
             key_bindings: KeyBindings::from_config(&config.keybindings),
             command_line_placement: config.command_line_placement,
             help_widget: HelpWidget::new(config.keybindings, Theme::from_config(&config.theme)),
+            diff_context_widget: DiffContextWidget::new(Theme::from_config(&config.theme)),
             input_mode: InputMode::Normal,
             active_mode: ActiveMode::default(),
             active_modal: ActiveModal::default(),
@@ -362,6 +365,9 @@ impl App {
                             self.handle_event_save_command(event, code, mods)
                         }
                         ActiveModal::Presets => self.handle_event_presets(event, code, mods),
+                        ActiveModal::DiffContext => {
+                            self.handle_event_diff_context(event, code, mods)
+                        }
                     },
                 }
             }
@@ -564,6 +570,18 @@ impl App {
                 }
                 _ => {}
             },
+        }
+    }
+
+    fn handle_event_diff_context(&mut self, event: &Event, code: KeyCode, mods: KeyModifiers) {
+        match (code, mods) {
+            (Esc, KeyModifiers::NONE) => self.active_modal = ActiveModal::default(),
+            (Enter, KeyModifiers::NONE) => {
+                self.output_widget
+                    .set_diff_context_lines(self.diff_context_widget.value());
+                self.active_modal = ActiveModal::default();
+            }
+            _ => self.diff_context_widget.handle_event(event),
         }
     }
 
@@ -799,6 +817,11 @@ impl App {
                                 self.rura_widget.diff_base_index = self.output_widget.diff_base();
                             }
                         }
+                    }
+                    UiCmd::DiffContext => {
+                        self.diff_context_widget
+                            .open(self.output_widget.diff_context_lines());
+                        self.active_modal = ActiveModal::DiffContext;
                     }
                     UiCmd::DiffBaseStdin => {
                         self.output_widget.set_diff_base(None);
@@ -1127,6 +1150,10 @@ impl App {
                     frame.set_cursor_position(cursor)
                 }
             }
+            ActiveModal::DiffContext => {
+                frame.render_widget(&self.diff_context_widget, frame.area());
+                frame.set_cursor_position(self.diff_context_widget.cursor());
+            }
             ActiveModal::Presets => {
                 self.presets_widget.render(frame.area(), frame.buffer_mut());
                 if let Some(cursor) = self.presets_widget.cursor() {
@@ -1340,7 +1367,11 @@ mod tests {
                     diff_base_index: None,
                     copied: None,
                 },
-                output_widget: OutputWidget::new(&theme_config, ErrorPanePlacement::Bottom, 0),
+                output_widget: OutputWidget::new(
+                    &theme_config,
+                    ErrorPanePlacement::Bottom,
+                    Some(0),
+                ),
                 save_output_widget: SaveToFileWidget::new(
                     FileSavers::new(),
                     " Save output to file ".to_string(),
@@ -1375,6 +1406,7 @@ mod tests {
                 key_bindings: KeyBindings::from_config(&kb_config),
                 command_line_placement: CommandLinePlacement::Bottom,
                 help_widget: HelpWidget::new(kb_config, Theme::from_config(&theme_config)),
+                diff_context_widget: DiffContextWidget::new(Theme::from_config(&theme_config)),
                 input_mode: InputMode::Normal,
                 active_mode: ActiveMode::default(),
                 active_modal: ActiveModal::default(),
@@ -1673,6 +1705,7 @@ enum ActiveModal {
     SaveOutput,
     SaveCommand,
     Presets,
+    DiffContext,
 }
 
 pub enum PipelineRunnerAction {

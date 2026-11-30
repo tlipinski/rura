@@ -25,7 +25,7 @@ pub struct OutputWidget {
     pub content_mode: ContentMode,
     diff_base: Option<usize>,
     diff_ready: bool,
-    diff_context_lines: usize,
+    diff_context_lines: Option<usize>,
 }
 
 impl ContentLine for String {
@@ -56,7 +56,7 @@ impl OutputWidget {
     pub fn new(
         theme_config: &ThemeConfig,
         error_pane_placement: ErrorPanePlacement,
-        diff_context_lines: usize,
+        diff_context_lines: Option<usize>,
     ) -> Self {
         Self {
             content: ContentWidget {
@@ -106,6 +106,21 @@ impl OutputWidget {
         self.diff_base
     }
 
+    pub fn diff_context_lines(&self) -> Option<usize> {
+        self.diff_context_lines
+    }
+
+    pub fn set_diff_context_lines(&mut self, lines: Option<usize>) {
+        if self.diff_context_lines == lines {
+            return;
+        }
+        self.diff_context_lines = lines;
+        self.diff_ready = false;
+        if matches!(self.content_mode, ContentMode::Diff) {
+            self.diff();
+        }
+    }
+
     pub fn diff(&mut self) {
         let now = std::time::Instant::now();
         if self.diff_ready {
@@ -137,10 +152,13 @@ impl OutputWidget {
         let old_lines = old.lines().collect_vec();
         let new_lines = new.lines().collect_vec();
 
-        let lines: Vec<(ChangeTag, String)> = text_diff
-            .grouped_ops(self.diff_context_lines)
+        let ops = match self.diff_context_lines {
+            Some(n) => text_diff.grouped_ops(n).into_iter().flatten().collect_vec(),
+            None => text_diff.ops().to_vec(),
+        };
+
+        let lines: Vec<(ChangeTag, String)> = ops
             .into_iter()
-            .flatten()
             .flat_map(|op| {
                 op.iter_slices(&old_lines, &new_lines)
                     .flat_map(|(tag, slice)| slice.iter().map(move |&s| (tag, s.to_string())))
@@ -404,7 +422,7 @@ mod tests {
         fn default() -> Self {
             let theme_config = ThemeConfig::default();
 
-            OutputWidget::new(&theme_config, ErrorPanePlacement::Top, 0)
+            OutputWidget::new(&theme_config, ErrorPanePlacement::Top, Some(0))
         }
     }
 
@@ -477,7 +495,8 @@ mod tests {
 
     #[test]
     fn diff_context_lines() {
-        let mut widget = OutputWidget::new(&ThemeConfig::default(), ErrorPanePlacement::Top, 1);
+        let mut widget =
+            OutputWidget::new(&ThemeConfig::default(), ErrorPanePlacement::Top, Some(1));
         let stdin = Arc::from("a\nb\nc\nd\ne".as_bytes());
         let output = "a\nb\nc modified\nd\ne";
         widget.handle_pipeline_run(
@@ -489,5 +508,12 @@ mod tests {
 
         // b, -c, +c modified, d
         assert_eq!(widget.output_len(), 4);
+
+        widget.set_diff_context_lines(Some(0));
+        assert_eq!(widget.output_len(), 2);
+
+        // No limit: full diff
+        widget.set_diff_context_lines(None);
+        assert_eq!(widget.output_len(), 6);
     }
 }

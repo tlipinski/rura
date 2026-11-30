@@ -203,6 +203,7 @@ rura --last
 | Key       | Action                                                                                  |
 |-----------|-----------------------------------------------------------------------------------------|
 | `Alt + d` | Toggle diff mode. Shows a line-based diff between the diff base and the current output. |
+| `Ctrl + Alt + d` | Set the number of context lines shown around changes in diff mode (empty = no limit).   |
 | `Alt + /` | Set the current subcommand's output as the diff base.                                   |
 | `Alt + ?` | Reset the diff base back to the original stdin.                                         |
 
