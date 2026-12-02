@@ -10,6 +10,7 @@ use crate::debouncer::debouncer_task;
 use crate::details_widget::DetailsWidget;
 use crate::diff_context_widget::DiffContextWidget;
 use crate::file_saver::FileSavers;
+use crate::goto_line_widget::GotoLineWidget;
 use crate::help_widget::HelpWidget;
 use crate::history::History;
 use crate::output_widget::{ContentMode, ErrorPanePlacement, OutputWidget};
@@ -58,6 +59,7 @@ pub struct App {
     search_widget: SearchWidget,
     help_widget: HelpWidget,
     diff_context_widget: DiffContextWidget,
+    goto_line_widget: GotoLineWidget,
     presets_widget: PresetsWidget,
     details_widget: DetailsWidget,
     save_command_widget: SaveToFileWidget,
@@ -229,6 +231,7 @@ impl App {
             command_line_placement: config.command_line_placement,
             help_widget: HelpWidget::new(config.keybindings, Theme::from_config(&config.theme)),
             diff_context_widget: DiffContextWidget::new(Theme::from_config(&config.theme)),
+            goto_line_widget: GotoLineWidget::new(Theme::from_config(&config.theme)),
             input_mode: InputMode::Normal,
             active_mode: ActiveMode::default(),
             active_modal: ActiveModal::default(),
@@ -368,6 +371,7 @@ impl App {
                         ActiveModal::DiffContext => {
                             self.handle_event_diff_context(event, code, mods)
                         }
+                        ActiveModal::GotoLine => self.handle_event_goto_line(event, code, mods),
                     },
                 }
             }
@@ -585,6 +589,24 @@ impl App {
         }
     }
 
+    fn handle_event_goto_line(&mut self, event: &Event, code: KeyCode, mods: KeyModifiers) {
+        match (code, mods) {
+            (Esc, KeyModifiers::NONE) => self.active_modal = ActiveModal::default(),
+            (Enter, KeyModifiers::NONE) => {
+                if let Some(line) = self.goto_line_widget.value() {
+                    self.output_widget.goto_line(line);
+                }
+                self.active_modal = ActiveModal::default();
+            }
+            _ => self.goto_line_widget.handle_event(event),
+        }
+    }
+
+    fn open_goto_line(&mut self) {
+        self.goto_line_widget.open(self.output_widget.output_len());
+        self.active_modal = ActiveModal::GotoLine;
+    }
+
     fn handle_event_live_confirmation(
         &mut self,
         code: KeyCode,
@@ -678,6 +700,9 @@ impl App {
                     UiCmd::ScrollRightPage => {
                         self.output_widget.scroll_page_right();
                     }
+                    UiCmd::ScrollTop => self.output_widget.scroll_top(),
+                    UiCmd::ScrollBottom => self.output_widget.scroll_bottom(),
+                    UiCmd::GotoLine => self.open_goto_line(),
                     UiCmd::ToggleWrap => {
                         self.output_widget.toggle_wrap();
                     }
@@ -795,6 +820,9 @@ impl App {
                         self.output_widget.scroll_right();
                     }
                     UiCmd::ScrollRightPage => self.output_widget.scroll_page_right(),
+                    UiCmd::ScrollTop => self.output_widget.scroll_top(),
+                    UiCmd::ScrollBottom => self.output_widget.scroll_bottom(),
+                    UiCmd::GotoLine => self.open_goto_line(),
                     UiCmd::ToggleWrap => {
                         self.output_widget.toggle_wrap();
                     }
@@ -1154,6 +1182,10 @@ impl App {
                 frame.render_widget(&self.diff_context_widget, frame.area());
                 frame.set_cursor_position(self.diff_context_widget.cursor());
             }
+            ActiveModal::GotoLine => {
+                frame.render_widget(&self.goto_line_widget, frame.area());
+                frame.set_cursor_position(self.goto_line_widget.cursor());
+            }
             ActiveModal::Presets => {
                 self.presets_widget.render(frame.area(), frame.buffer_mut());
                 if let Some(cursor) = self.presets_widget.cursor() {
@@ -1407,6 +1439,7 @@ mod tests {
                 command_line_placement: CommandLinePlacement::Bottom,
                 help_widget: HelpWidget::new(kb_config, Theme::from_config(&theme_config)),
                 diff_context_widget: DiffContextWidget::new(Theme::from_config(&theme_config)),
+                goto_line_widget: GotoLineWidget::new(Theme::from_config(&theme_config)),
                 input_mode: InputMode::Normal,
                 active_mode: ActiveMode::default(),
                 active_modal: ActiveModal::default(),
@@ -1706,6 +1739,7 @@ enum ActiveModal {
     SaveCommand,
     Presets,
     DiffContext,
+    GotoLine,
 }
 
 pub enum PipelineRunnerAction {

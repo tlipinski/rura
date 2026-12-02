@@ -29,6 +29,6 @@ expression: terminal.backend()
 "│pagedown     - Scroll page down       │"
 "│alt+l        - Scroll right           │"
 "│alt+h        - Scroll left            │"
-"│                                      │"
+"│alt+<        - Jump to output beginnin│"
 "│                   ▼                  │"
 "└──────────────────────────────────────┘"

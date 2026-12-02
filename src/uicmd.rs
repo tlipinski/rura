@@ -20,6 +20,9 @@ pub enum UiCmd {
     ScrollLeftPage,
     ScrollRight,
     ScrollRightPage,
+    ScrollTop,
+    ScrollBottom,
+    GotoLine,
     ToggleWrap,
     HistoryPrev,
     HistoryNext,
@@ -85,6 +88,9 @@ impl KeyBindings {
             UiCmd::ScrollRightPage,
             parse_bindings(&config.scroll_right_page),
         );
+        bindings.insert(UiCmd::ScrollTop, parse_bindings(&config.scroll_top));
+        bindings.insert(UiCmd::ScrollBottom, parse_bindings(&config.scroll_bottom));
+        bindings.insert(UiCmd::GotoLine, parse_bindings(&config.goto_line));
         bindings.insert(UiCmd::ToggleWrap, parse_bindings(&config.toggle_wrap));
         bindings.insert(UiCmd::HistoryPrev, parse_bindings(&config.history_prev));
         bindings.insert(UiCmd::HistoryNext, parse_bindings(&config.history_next));

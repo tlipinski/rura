@@ -293,6 +293,27 @@ impl OutputWidget {
         }
     }
 
+    pub fn scroll_top(&mut self) {
+        match self.content_mode {
+            ContentMode::Normal => self.content.scroll_top(),
+            ContentMode::Diff => self.diff.scroll_top(),
+        }
+    }
+
+    pub fn scroll_bottom(&mut self) {
+        match self.content_mode {
+            ContentMode::Normal => self.content.scroll_bottom(),
+            ContentMode::Diff => self.diff.scroll_bottom(),
+        }
+    }
+
+    pub fn goto_line(&mut self, line: usize) {
+        match self.content_mode {
+            ContentMode::Normal => self.content.goto_line(line),
+            ContentMode::Diff => self.diff.goto_line(line),
+        }
+    }
+
     pub fn scroll_left(&mut self) {
         match self.content_mode {
             ContentMode::Normal => self.content.scroll_left(),

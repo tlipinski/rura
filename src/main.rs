@@ -8,6 +8,7 @@ mod debouncer;
 mod details_widget;
 mod diff_context_widget;
 mod file_saver;
+mod goto_line_widget;
 mod help_widget;
 mod history;
 mod output_widget;

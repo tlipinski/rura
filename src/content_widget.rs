@@ -215,6 +215,20 @@ impl<T: ContentLine> ContentWidget<T> {
         self.offset.row = self.offset.row.saturating_sub(page_size);
     }
 
+    pub fn scroll_top(&mut self) {
+        self.offset.row = 0;
+    }
+
+    pub fn scroll_bottom(&mut self) {
+        self.follow();
+    }
+
+    pub fn goto_line(&mut self, line: usize) {
+        let height = self.output_content_area_size.get().height as usize;
+        let max_offset = self.lines.len().saturating_sub(height);
+        self.offset.row = line.saturating_sub(1).min(max_offset);
+    }
+
     pub fn scroll_left(&mut self) {
         self.offset.col = self.offset.col.saturating_sub(1);
     }
@@ -559,6 +573,52 @@ mod tests {
             .draw(|frame| widget.render(frame.area(), frame.buffer_mut()))
             .unwrap();
         assert_snapshot!("scroll up page", terminal.backend());
+    }
+
+    #[test]
+    fn jump_to_top_bottom_and_line() {
+        let mut terminal = Terminal::new(TestBackend::new(10, 5)).unwrap();
+        let mut widget: ContentWidget<String> = ContentWidget::default();
+        widget.with_content(generate_lines(20));
+        terminal
+            .draw(|frame| widget.render(frame.area(), frame.buffer_mut()))
+            .unwrap();
+        let height = widget.output_content_area_size.get().height as usize;
+
+        widget.scroll_bottom();
+        assert_eq!(widget.offset.row, 20 - height);
+
+        widget.scroll_top();
+        assert_eq!(widget.offset.row, 0);
+
+        // 1-based line ends up at the top of the viewport
+        widget.goto_line(5);
+        assert_eq!(widget.offset.row, 4);
+
+        // line 0 is treated as the first line
+        widget.goto_line(0);
+        assert_eq!(widget.offset.row, 0);
+
+        // lines near/past the end keep the viewport filled
+        widget.goto_line(19);
+        assert_eq!(widget.offset.row, 20 - height);
+        widget.goto_line(1000);
+        assert_eq!(widget.offset.row, 20 - height);
+    }
+
+    #[test]
+    fn goto_line_when_content_fits_viewport() {
+        let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
+        let mut widget: ContentWidget<String> = ContentWidget::default();
+        widget.with_content(generate_lines(3));
+        terminal
+            .draw(|frame| widget.render(frame.area(), frame.buffer_mut()))
+            .unwrap();
+
+        widget.goto_line(3);
+        assert_eq!(widget.offset.row, 0);
+        widget.scroll_bottom();
+        assert_eq!(widget.offset.row, 0);
     }
 
     #[test]

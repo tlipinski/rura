@@ -178,6 +178,9 @@ rura --last
 | `Arrows` <br> `Alt + h / j / k / l`                                                       | Scroll the output (Left, Down, Up, Right). |
 | `PageUp / PageDown` <br> `Alt + Up / Down` <br> `Alt + Shift + j / k` <br> `Ctrl + u / d` | Scroll the output up/down by page.         |
 | `Alt + Shift + h / l`                                                                     | Scroll the output left/right by page.      |
+| `Alt + <` <br> `Ctrl + Home`                                                              | Jump to the beginning of the output.       |
+| `Alt + >` <br> `Ctrl + End`                                                               | Jump to the end of the output.             |
+| `Alt + g`                                                                                 | Go to line (opens a line number popup).    |
 | `Alt + w`                                                                                 | Toggle line wrapping.                      |
 | `Alt + n`                                                                                 | Toggle line numbers.                       |
 
