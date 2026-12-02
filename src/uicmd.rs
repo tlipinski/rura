@@ -38,6 +38,7 @@ pub enum UiCmd {
     ToggleDiff,
     DiffBase,
     DiffBaseStdin,
+    DiffContext,
     ToggleLive,
     ToggleLiveUntilCursor,
     TogglePresets,
@@ -117,6 +118,7 @@ impl KeyBindings {
             UiCmd::DiffBaseStdin,
             parse_bindings(&config.diff_base_stdin),
         );
+        bindings.insert(UiCmd::DiffContext, parse_bindings(&config.diff_context));
         bindings.insert(UiCmd::ToggleLive, parse_bindings(&config.toggle_live));
         bindings.insert(
             UiCmd::ToggleLiveUntilCursor,

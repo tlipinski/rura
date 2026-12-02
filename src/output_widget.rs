@@ -24,6 +24,7 @@ pub struct OutputWidget {
     pub content_mode: ContentMode,
     diff_base: Option<usize>,
     diff_ready: bool,
+    diff_context_lines: Option<usize>,
 }
 
 impl ContentLine for String {
@@ -51,7 +52,11 @@ impl ContentLine for (ChangeTag, String) {
 }
 
 impl OutputWidget {
-    pub fn new(theme_config: &ThemeConfig, error_pane_placement: ErrorPanePlacement) -> Self {
+    pub fn new(
+        theme_config: &ThemeConfig,
+        error_pane_placement: ErrorPanePlacement,
+        diff_context_lines: Option<usize>,
+    ) -> Self {
         Self {
             content: ContentWidget {
                 offset: Position::default(),
@@ -82,6 +87,7 @@ impl OutputWidget {
             content_mode: ContentMode::Normal,
             diff_base: None,
             diff_ready: false,
+            diff_context_lines,
         }
     }
 
@@ -97,6 +103,21 @@ impl OutputWidget {
 
     pub fn diff_base(&self) -> Option<usize> {
         self.diff_base
+    }
+
+    pub fn diff_context_lines(&self) -> Option<usize> {
+        self.diff_context_lines
+    }
+
+    pub fn set_diff_context_lines(&mut self, lines: Option<usize>) {
+        if self.diff_context_lines == lines {
+            return;
+        }
+        self.diff_context_lines = lines;
+        self.diff_ready = false;
+        if matches!(self.content_mode, ContentMode::Diff) {
+            self.diff();
+        }
     }
 
     pub fn diff(&mut self) {
@@ -130,8 +151,12 @@ impl OutputWidget {
         let old_lines = old.lines().collect_vec();
         let new_lines = new.lines().collect_vec();
 
-        let lines: Vec<(ChangeTag, String)> = text_diff
-            .ops()
+        let ops = match self.diff_context_lines {
+            Some(n) => text_diff.grouped_ops(n).into_iter().flatten().collect_vec(),
+            None => text_diff.ops().to_vec(),
+        };
+
+        let lines: Vec<(ChangeTag, String)> = ops
             .into_iter()
             .flat_map(|op| {
                 op.iter_slices(&old_lines, &new_lines)
@@ -396,7 +421,7 @@ mod tests {
         fn default() -> Self {
             let theme_config = ThemeConfig::default();
 
-            OutputWidget::new(&theme_config, ErrorPanePlacement::Top)
+            OutputWidget::new(&theme_config, ErrorPanePlacement::Top, Some(0))
         }
     }
 
@@ -459,11 +484,35 @@ mod tests {
         let info = widget.highlight_info();
         assert_eq!(info.1, 1); // 1 match found
 
-        // Test output_len
-        assert_eq!(widget.output_len(), 4);
+        // Test output_len: 0 context lines -> only the deleted and inserted line
+        assert_eq!(widget.output_len(), 2);
 
         // Test clear_highlight
         widget.clear_highlight();
         assert_eq!(widget.highlight_info().1, 0);
+    }
+
+    #[test]
+    fn diff_context_lines() {
+        let mut widget =
+            OutputWidget::new(&ThemeConfig::default(), ErrorPanePlacement::Top, Some(1));
+        let stdin = Arc::from("a\nb\nc\nd\ne".as_bytes());
+        let output = "a\nb\nc modified\nd\ne";
+        widget.handle_pipeline_run(
+            PipelineRun::from_bytes_with_stdin(Arc::from(output.as_bytes()), stdin),
+            false,
+        );
+
+        widget.toggle_diff();
+
+        // b, -c, +c modified, d
+        assert_eq!(widget.output_len(), 4);
+
+        widget.set_diff_context_lines(Some(0));
+        assert_eq!(widget.output_len(), 2);
+
+        // No limit: full diff
+        widget.set_diff_context_lines(None);
+        assert_eq!(widget.output_len(), 6);
     }
 }

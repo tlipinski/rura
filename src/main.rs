@@ -6,6 +6,7 @@ mod config;
 mod content_widget;
 mod debouncer;
 mod details_widget;
+mod diff_context_widget;
 mod file_saver;
 mod help_widget;
 mod history;
