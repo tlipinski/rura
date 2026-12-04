@@ -74,7 +74,10 @@ impl SaveToFileWidget {
                 self.clear();
                 true
             }
-            Err(e) if e.to_string().contains("File exists") => {
+            Err(e)
+                if e.downcast_ref::<std::io::Error>()
+                    .is_some_and(|e| e.kind() == std::io::ErrorKind::AlreadyExists) =>
+            {
                 self.error_message = Some(e.to_string());
                 self.overwrite_confirm = true;
                 false
@@ -190,7 +193,10 @@ mod tests {
                 if overwrite {
                     Ok(())
                 } else {
-                    Err(anyhow::anyhow!("File exists"))
+                    Err(
+                        std::io::Error::new(std::io::ErrorKind::AlreadyExists, "File exists")
+                            .into(),
+                    )
                 }
             } else {
                 Ok(())

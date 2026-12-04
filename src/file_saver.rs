@@ -18,41 +18,35 @@ pub struct FileSavers;
 
 impl FileSavers {
     pub fn new() -> Box<dyn FileSaver> {
+        Box::new(FsFileSaver {})
+    }
+}
+
+struct FsFileSaver {}
+
+impl FileSaver for FsFileSaver {
+    fn save(
+        &self,
+        path: PathBuf,
+        content: Vec<u8>,
+        #[allow(unused_variables)] executable: bool,
+        overwrite: bool,
+    ) -> Result<()> {
+        let mut options = OpenOptions::new();
+        options.write(true);
+        if overwrite {
+            options.create(true).truncate(true);
+        } else {
+            options.create_new(true);
+        }
+
         #[cfg(unix)]
-        return Box::new(UnixFileSaver {});
-        #[cfg(windows)]
-        return Box::new(WindowsFileSaver {});
-    }
-}
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(if executable { 0o755 } else { 0o644 });
+        }
 
-#[cfg(unix)]
-struct UnixFileSaver {}
-
-#[cfg(unix)]
-impl FileSaver for UnixFileSaver {
-    fn save(
-        &self,
-        path: PathBuf,
-        content: Vec<u8>,
-        executable: bool,
-        overwrite: bool,
-    ) -> Result<()> {
-        use std::os::unix::fs::OpenOptionsExt;
-
-        let mode = if executable { 0o755 } else { 0o644 };
-        let mut file = if overwrite {
-            OpenOptions::new()
-                .write(true)
-                .truncate(true)
-                .mode(mode)
-                .open(&path)?
-        } else {
-            OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .mode(mode)
-                .open(&path)?
-        };
+        let mut file = options.open(&path)?;
 
         debug!("Saving file {:?}, size: {:?}", path, content.len());
 
@@ -64,33 +58,59 @@ impl FileSaver for UnixFileSaver {
     }
 }
 
-#[cfg(windows)]
-struct WindowsFileSaver {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::ErrorKind;
 
-#[cfg(windows)]
-impl FileSaver for WindowsFileSaver {
-    fn save(
-        &self,
-        path: PathBuf,
-        content: Vec<u8>,
-        executable: bool,
-        overwrite: bool,
-    ) -> Result<()> {
-        let mut file = if overwrite {
-            OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&path)?
-        } else {
-            OpenOptions::new().write(true).truncate(true).open(&path)?
-        };
+    fn temp_path(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("rura-file-saver-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        let _ = std::fs::remove_file(&path);
+        path
+    }
 
-        debug!("Saving file {:?}, size: {:?}", path, content.len());
+    #[test]
+    fn saves_new_file() {
+        let path = temp_path("new.txt");
+        FileSavers::new()
+            .save(path.clone(), b"hello".to_vec(), false, false)
+            .unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"hello");
+    }
 
-        file.write_all(&content)?;
+    #[test]
+    fn refuses_existing_file_without_overwrite() {
+        let path = temp_path("existing.txt");
+        std::fs::write(&path, b"old").unwrap();
+        let err = FileSavers::new()
+            .save(path.clone(), b"new".to_vec(), false, false)
+            .unwrap_err();
+        let io_err = err.downcast_ref::<std::io::Error>().unwrap();
+        assert_eq!(io_err.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+    }
 
-        debug!("Successfully saved file: {:?}", path);
+    #[test]
+    fn overwrites_existing_file() {
+        let path = temp_path("overwrite.txt");
+        std::fs::write(&path, b"old content").unwrap();
+        FileSavers::new()
+            .save(path.clone(), b"new".to_vec(), false, true)
+            .unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+    }
 
-        Ok(())
+    #[cfg(unix)]
+    #[test]
+    fn sets_executable_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = temp_path("script.sh");
+        FileSavers::new()
+            .save(path.clone(), b"echo".to_vec(), true, false)
+            .unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_ne!(mode & 0o100, 0);
     }
 }
